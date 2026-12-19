@@ -43,7 +43,7 @@ class Voice final : public InputMethodEngine {
   Instance *instance;
   // Selecting a non-primary IM changes the group's default. Remember it
   // before Typeless switches, including when the primary keyboard is active.
-  std::unique_ptr<HandlerTableEntry<EventHandler>> activation;
+  std::unique_ptr<HandlerTableEntry<EventHandler>> activation, switched;
   std::string savedGroup, savedDefault, previous;
   ICUUID origin{};
   void rememberDefault() {
@@ -67,16 +67,33 @@ class Voice final : public InputMethodEngine {
     if (group.name() != savedGroup || group.inputMethodList().empty())
       return;
     auto im = std::exchange(previous, {});
-    const auto fallback = savedDefault;
-    const bool primary = im == group.inputMethodList().front().name();
     instance->setCurrentInputMethod(ic, im, false);
-    // Returning to the primary keyboard leaves the voice IM as the next
-    // toggle target. Restore the group default without activating it.
-    if (primary && !fallback.empty() &&
-        instance->inputMethodManager().currentGroup().name() == savedGroup &&
-        instance->inputMethodManager().currentGroup().defaultInputMethod() ==
-            "typeless-voice")
-      instance->setCurrentInputMethod(nullptr, fallback, false);
+  }
+
+  // Typeless may return to the primary keyboard without sending a commit
+  // (silence, cancellation or fallback). The same switch occurs on success.
+  // Repair only the next toggle, never activate an IM in another context.
+  void leftVoice(InputContextSwitchInputMethodEvent &event) {
+    if (event.oldInputMethod() != "typeless-voice" ||
+        event.reason() == InputMethodSwitchedReason::GroupChange)
+      return;
+    auto *ic = event.inputContext();
+    const auto &group = instance->inputMethodManager().currentGroup();
+    if (ic->uuid() != origin || !ic->hasFocus() ||
+        instance->lastFocusedInputContext() != ic ||
+        group.name() != savedGroup || group.inputMethodList().empty() ||
+        group.defaultInputMethod() != "typeless-voice" ||
+        savedDefault.empty() ||
+        instance->inputMethod(ic) != group.inputMethodList().front().name())
+      return;
+    previous.clear();
+    for (const auto &entry : group.inputMethodList()) {
+      if (entry.name() == savedDefault) {
+        const auto fallback = savedDefault;
+        instance->setCurrentInputMethod(nullptr, fallback, false);
+        return;
+      }
+    }
   }
 
   int listener = -1, client = -1, lock = -1;
@@ -217,6 +234,9 @@ public:
         instance->watchEvent<EventType::InputContextInputMethodActivated>(
             EventWatcherPhase::PostInputMethod,
             [this](auto &) { rememberDefault(); });
+    switched = instance->watchEvent<EventType::InputContextSwitchInputMethod>(
+        EventWatcherPhase::PostInputMethod,
+        [this](auto &event) { leftVoice(event); });
     const char *rt = getenv("XDG_RUNTIME_DIR");
     if (!rt || *rt != '/')
       return false;

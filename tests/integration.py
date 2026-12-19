@@ -104,6 +104,26 @@ if sys.argv[1] == "typeless-voice":
         assert s.recv(128) == b"UNAUTHORIZED"
     print("Non-Typeless client rejected")
     sys.exit(0)
+# Empty/cancelled dictation has no commit RPC. Typeless restores the
+# primary keyboard, which normally leaves the voice IM as the next toggle.
+for end in ("Deactivate", "switch"):
+    assert rpc({"op": "ping"}) == "FOCUSED"
+    if end == "Deactivate":
+        call("/controller", "Controller1", "Deactivate")
+    else:
+        switch("keyboard-us")
+    assert current() == "keyboard-us"
+    assert default_im() == "keyboard-de", default_im()
+    call("/controller", "Controller1", "Activate")
+    assert current() == "keyboard-de"
+    switch("keyboard-us")
+    switch("typeless-voice")
+
+# A client restoring the secondary IM directly should keep that selection.
+switch("keyboard-de")
+assert default_im() == "keyboard-de"
+switch("keyboard-us")
+switch("typeless-voice")
 assert rpc({"op": "ping"}) == "FOCUSED"
 assert rpc({"op": "surrounding"}) == "ERROR"
 assert rpc(b"{broken") == "ERROR"
