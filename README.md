@@ -8,6 +8,10 @@ An unofficial Fcitx 5 input method for Typeless on Linux. It receives the transc
 
 已在 Arch 系 Linux x86_64、Hyprland、Fcitx 5.1.25 和 Typeless 2.5.0 下测试。客户端程序路径为 `/opt/Typeless/typeless`。插件不包含 Typeless 客户端、键盘转发工具或桌面快捷键配置。它不能单独解决全局快捷键冲突。
 
+## 从 MiaoForge 安装
+
+按 [arch-repo 安装说明](https://github.com/MiaoForge/arch-repo#installation) 配置签名密钥和仓库后，执行 `sudo pacman -Syu fcitx5-typeless`。已有用户级同名插件时，请先移除旧版，避免它覆盖系统插件。安装后按下方步骤将 Typeless 语音加入输入法组。
+
 ## 从源码构建
 
 在 Arch Linux 上需要 `base-devel`、`cmake`、`fcitx5`、`json-c`、`dbus` 和 `python-gobject`。不需要安装 Typeless 即可编译和测试。
@@ -45,6 +49,10 @@ sudo pacman -U build/arch/fcitx5-typeless-0.1.0-1-x86_64.pkg.tar.zst
 - 听写文字以明文进入内存。插件不记录文字、不读取周围文本、不发起网络连接。Typeless 自身的网络请求、历史记录和剪贴板策略由客户端控制。
 - 仅在目标输入上下文仍有焦点且语音引擎已激活时提交。密码和敏感字段保护依赖应用正确设置标志。插件拒绝提交不代表客户端一定不会尝试其他方式。
 - 支持 `ping`、`status` 和 `commit`。不支持读取周围文本。客户端协议或安装路径变化后可能需要更新插件。
+
+## 发布流程
+
+推送到 main 和提交拉取请求时自动构建并运行测试。发布时保持 CMake、插件配置和 PKGBUILD.in 中的版本一致，推送对应的稳定版标签（如 `v0.1.0`）。Actions 将测试过的 x86_64 包、源码归档和 PKGBUILD 发布到 GitHub Releases。arch-repo 每小时检查新版本，独立完成签名和分发。
 
 ## 许可证
 

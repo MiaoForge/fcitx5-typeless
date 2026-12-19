@@ -1,0 +1,65 @@
+name: Build and release Arch package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          pacman -Syu --needed --noconfirm cmake fcitx5 json-c dbus python-gobject xkeyboard-config
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+      - name: Build and run isolated tests
+        shell: bash
+        run: |
+          version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD.in)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            [[ $GITHUB_REF_NAME == "v$version" ]]
+          fi
+          grep -Fq "VERSION $version LANGUAGES" CMakeLists.txt
+          grep -Fxq "Version=$version" data/TypelessVoiceIME.conf
+          runuser -u builder -- bash packaging/arch/build.sh
+          pkg="build/arch/fcitx5-typeless-$version-1-x86_64.pkg.tar.zst"
+          [[ $(pacman -Qp "$pkg") == "fcitx5-typeless $version-1" ]]
+          mkdir release
+          cp "$pkg" "build/arch/fcitx5-typeless-$version.tar.gz" build/arch/PKGBUILD release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: release/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: arch
+          path: release
+      - name: Publish tested package and corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "fcitx5-typeless $GITHUB_REF_NAME" \
+            --notes "Unofficial Fcitx 5 input method for Typeless on Linux. For signed Arch packages, follow https://github.com/MiaoForge/arch-repo#installation after repository sync. See the project README for input method setup."
