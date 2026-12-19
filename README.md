@@ -1,0 +1,47 @@
+# fcitx5-typeless
+
+MiaoForge 开发的非官方 Fcitx 5 输入法插件，让 Typeless 在支持的 Linux 应用中通过输入法直接提交听写文字。成功提交时无需借用剪贴板。识别由 Typeless 桌面客户端完成。
+
+An unofficial Fcitx 5 input method for Typeless on Linux. It receives the transcript from the desktop client and commits it to the focused input context. It does not perform speech recognition.
+
+## 兼容范围
+
+已在 Arch 系 Linux x86_64、Hyprland、Fcitx 5.1.25 和 Typeless 2.5.0 下测试。客户端程序路径为 `/opt/Typeless/typeless`。插件不包含 Typeless 客户端、键盘转发工具或桌面快捷键配置。它不能单独解决全局快捷键冲突。
+
+## 从源码构建
+
+在 Arch Linux 上需要 `base-devel`、`cmake`、`fcitx5`、`json-c`、`dbus` 和 `python-gobject`。不需要安装 Typeless 即可编译和测试。
+
+```sh
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+测试会启动独立的 D-Bus 和 Fcitx 进程，使用临时输入法配置。测试模块只接受指定的 Python 解释器，正式模块会拒绝该客户端。只有正式模块有安装规则。
+
+## 本地 Arch 包
+
+```sh
+./packaging/arch/build.sh
+```
+
+脚本从当前工作树生成源码压缩包和 PKGBUILD，在 `build/arch/` 中运行 makepkg。它不会安装、签名或上传软件包。请先检查本地源码，生成的校验和只用于核对本次打包的归档。
+
+需要安装时，在仓库根目录执行以下命令。已有用户级同名插件时，请先移除旧版，避免用户配置覆盖系统插件。
+
+```sh
+sudo pacman -U build/arch/fcitx5-typeless-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+1. 结束听写，保存正在编辑的内容，重启 Fcitx 5。
+2. 在 Fcitx 5 配置中取消“仅显示当前语言”，将 **Typeless Voice / Typeless 语音** 添加到当前输入法组，保留原有键盘布局和默认输入法。
+3. 在空白文本框使用 Typeless 听写，检查文字是否只出现一次，以及结束后是否恢复原输入法。客户端可能在直接提交失败时回退到剪贴板。
+4. 卸载时先从输入法组移除 Typeless 语音，执行 `sudo pacman -R fcitx5-typeless`，再重启 Fcitx 5。
+
+## 数据与限制
+
+- 插件运行在 Fcitx 进程内，使用 `$XDG_RUNTIME_DIR/typeless-voice-ime/inject.sock`。它会检查连接方的用户 ID 和可执行文件，不区分使用同一程序文件的 Typeless 子进程。
+- 听写文字以明文进入内存。插件不记录文字、不读取周围文本、不发起网络连接。Typeless 自身的网络请求、历史记录和剪贴板策略由客户端控制。
+- 仅在目标输入上下文仍有焦点且语音引擎已激活时提交。密码和敏感字段保护依赖应用正确设置标志。插件拒绝提交不代表客户端一定不会尝试其他方式。
+- 支持 `ping`、`status` 和 `commit`。不支持读取周围文本。客户端协议或安装路径变化后可能需要更新插件。

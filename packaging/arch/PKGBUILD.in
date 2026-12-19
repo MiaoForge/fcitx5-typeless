@@ -1,0 +1,26 @@
+pkgname=fcitx5-typeless
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Unofficial Fcitx 5 input method for Typeless voice dictation'
+arch=(x86_64)
+url='https://github.com/MiaoForge/fcitx5-typeless'
+depends=(fcitx5 json-c glibc libgcc libstdc++)
+makedepends=(cmake)
+checkdepends=(dbus python-gobject)
+optdepends=('typeless-bin: desktop dictation client')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+build() {
+  cmake -S "$pkgname-$pkgver" -B build -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=None -DBUILD_TESTING=ON
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
