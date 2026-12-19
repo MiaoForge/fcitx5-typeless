@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 cmake_minimum_required(VERSION 3.20)
-project(fcitx5-typeless VERSION 0.1.0 LANGUAGES CXX)
+project(fcitx5-typeless VERSION 0.1.1 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CTest)
 find_package(Fcitx5Core CONFIG REQUIRED)

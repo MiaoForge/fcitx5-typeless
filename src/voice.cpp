@@ -5,8 +5,10 @@
 #include <fcitx-utils/event.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
+#include <fcitx/event.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputmethodengine.h>
+#include <fcitx/inputmethodmanager.h>
 #include <fcitx/instance.h>
 #include <fcntl.h>
 #include <json-c/json.h>
@@ -18,6 +20,7 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <utility>
 using namespace fcitx;
 namespace {
 #ifndef TEST_PEER
@@ -38,6 +41,44 @@ bool allowed(int fd) {
 }
 class Voice final : public InputMethodEngine {
   Instance *instance;
+  // Selecting a non-primary IM changes the group's default. Remember it
+  // before Typeless switches, including when the primary keyboard is active.
+  std::unique_ptr<HandlerTableEntry<EventHandler>> activation;
+  std::string savedGroup, savedDefault, previous;
+  ICUUID origin{};
+  void rememberDefault() {
+    const auto &group = instance->inputMethodManager().currentGroup();
+    if (group.name() != savedGroup) {
+      savedGroup = group.name();
+      savedDefault.clear();
+      previous.clear();
+    }
+    if (group.defaultInputMethod() != "typeless-voice")
+      savedDefault = group.defaultInputMethod();
+  }
+
+  void restore() {
+    auto *ic = instance->lastFocusedInputContext();
+    if (!ic || ic->uuid() != origin || ic->uuid() != target ||
+        !ic->hasFocus() || previous.empty() ||
+        instance->inputMethod(ic) != "typeless-voice")
+      return;
+    const auto &group = instance->inputMethodManager().currentGroup();
+    if (group.name() != savedGroup || group.inputMethodList().empty())
+      return;
+    auto im = std::exchange(previous, {});
+    const auto fallback = savedDefault;
+    const bool primary = im == group.inputMethodList().front().name();
+    instance->setCurrentInputMethod(ic, im, false);
+    // Returning to the primary keyboard leaves the voice IM as the next
+    // toggle target. Restore the group default without activating it.
+    if (primary && !fallback.empty() &&
+        instance->inputMethodManager().currentGroup().name() == savedGroup &&
+        instance->inputMethodManager().currentGroup().defaultInputMethod() ==
+            "typeless-voice")
+      instance->setCurrentInputMethod(nullptr, fallback, false);
+  }
+
   int listener = -1, client = -1, lock = -1;
   std::string location, frame;
   bool owns = false;
@@ -96,6 +137,11 @@ class Voice final : public InputMethodEngine {
     if (text.empty() || text.find('\0') != string_view::npos)
       return "ERROR";
     ic->commitString(string(text));
+    // Never signal a failed insertion after the text has already been sent.
+    try {
+      restore();
+    } catch (...) {
+    }
     return "OK";
   }
   // Read a bounded frame without blocking the Fcitx event loop. EOF delimits
@@ -154,7 +200,23 @@ class Voice final : public InputMethodEngine {
 public:
   explicit Voice(Instance *i) : instance(i) {}
   void keyEvent(const InputMethodEntry &, KeyEvent &) override {}
+  void activate(const InputMethodEntry &, InputContextEvent &event) override {
+    rememberDefault();
+    if (event.type() != EventType::InputContextSwitchInputMethod)
+      return;
+    auto &change = static_cast<InputContextSwitchInputMethodEvent &>(event);
+    previous.clear();
+    if (change.reason() == InputMethodSwitchedReason::GroupChange ||
+        change.oldInputMethod() == "typeless-voice")
+      return;
+    origin = event.inputContext()->uuid();
+    previous = change.oldInputMethod();
+  }
   bool init() {
+    activation =
+        instance->watchEvent<EventType::InputContextInputMethodActivated>(
+            EventWatcherPhase::PostInputMethod,
+            [this](auto &) { rememberDefault(); });
     const char *rt = getenv("XDG_RUNTIME_DIR");
     if (!rt || *rt != '/')
       return false;

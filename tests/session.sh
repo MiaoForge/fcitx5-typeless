@@ -16,12 +16,15 @@ cat > "$XDG_CONFIG_HOME/fcitx5/profile" <<'PROFILE'
 [Groups/0]
 Name=Test
 Default Layout=us
-DefaultIM=typeless-voice
+DefaultIM=keyboard-de
 
 [Groups/0/Items/0]
 Name=keyboard-us
 
 [Groups/0/Items/1]
+Name=keyboard-de
+
+[Groups/0/Items/2]
 Name=typeless-voice
 
 [GroupOrder]

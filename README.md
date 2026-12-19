@@ -4,6 +4,12 @@ MiaoForge 开发的非官方 Fcitx 5 输入法插件，让 Typeless 在支持的
 
 An unofficial Fcitx 5 input method for Typeless on Linux. It receives the transcript from the desktop client and commits it to the focused input context. It does not perform speech recognition.
 
+## 听写后立即恢复输入法
+
+从 0.1.1 起，插件在 Fcitx 启动时加载，记住当前输入法组的默认输入法。成功直接上屏后，它会在回复 Typeless 前切回听写前的输入法。比如在英文键盘下听写，结束后仍可打英文，下次切换可直接使用原来的 Rime。无需读取日志或运行额外服务。
+
+该功能只在同一输入上下文仍有焦点、语音引擎仍激活且原输入法可用时执行。取消听写或走剪贴板回退时，没有成功提交事件，仍由客户端处理。更新后请重启 Fcitx 5，并停用已有的外部恢复脚本，避免重复切换。
+
 ## 兼容范围
 
 已在 Arch 系 Linux x86_64、Hyprland、Fcitx 5.1.25 和 Typeless 2.5.0 下测试。客户端程序路径为 `/opt/Typeless/typeless`。插件不包含 Typeless 客户端、键盘转发工具或桌面快捷键配置。它不能单独解决全局快捷键冲突。
@@ -35,7 +41,7 @@ ctest --test-dir build --output-on-failure
 需要安装时，在仓库根目录执行以下命令。已有用户级同名插件时，请先移除旧版，避免用户配置覆盖系统插件。
 
 ```sh
-sudo pacman -U build/arch/fcitx5-typeless-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U build/arch/fcitx5-typeless-0.1.1-1-x86_64.pkg.tar.zst
 ```
 
 1. 结束听写，保存正在编辑的内容，重启 Fcitx 5。
@@ -52,7 +58,7 @@ sudo pacman -U build/arch/fcitx5-typeless-0.1.0-1-x86_64.pkg.tar.zst
 
 ## 发布流程
 
-推送到 main 和提交拉取请求时自动构建并运行测试。发布时保持 CMake、插件配置和 PKGBUILD.in 中的版本一致，推送对应的稳定版标签（如 `v0.1.0`）。Actions 将测试过的 x86_64 包、源码归档和 PKGBUILD 发布到 GitHub Releases。arch-repo 每小时检查新版本，独立完成签名和分发。
+推送到 main 和提交拉取请求时自动构建并运行测试。发布时保持 CMake、插件配置和 PKGBUILD.in 中的版本一致，推送对应的稳定版标签（如 `v0.1.1`）。Actions 将测试过的 x86_64 包、源码归档和 PKGBUILD 发布到 GitHub Releases。arch-repo 每小时检查新版本，独立完成签名和分发。
 
 ## 许可证
 

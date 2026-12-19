@@ -62,4 +62,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "fcitx5-typeless $GITHUB_REF_NAME" \
-            --notes "Unofficial Fcitx 5 input method for Typeless on Linux. For signed Arch packages, follow https://github.com/MiaoForge/arch-repo#installation after repository sync. See the project README for input method setup."
+            --notes "Restore the previous input method immediately after direct dictation, preserving the next toggle from the primary keyboard. Restart Fcitx 5 after upgrading and disable any external restoration helper. For signed Arch packages, follow https://github.com/MiaoForge/arch-repo#installation after repository sync. See the project README for input method setup."

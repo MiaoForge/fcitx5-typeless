@@ -49,6 +49,18 @@ def switch(im):
     assert subprocess.check_output(["fcitx5-remote", "-n"], text=True).strip() == im
 
 
+def current():
+    return call("/controller", "Controller1", "CurrentInputMethod")[0]
+
+
+def default_im():
+    return call(
+        "/controller", "Controller1", "FullInputMethodGroupInfo", "(s)", ("Test",)
+    )[1]
+
+
+switch("keyboard-us")
+assert default_im() == "keyboard-de"
 switch("typeless-voice")
 sock = os.environ["XDG_RUNTIME_DIR"] + "/typeless-voice-ime/inject.sock"
 
@@ -97,21 +109,44 @@ assert rpc({"op": "surrounding"}) == "ERROR"
 assert rpc(b"{broken") == "ERROR"
 assert rpc({"op": "commit", "text": ""}) == "ERROR"
 commit = {"op": "commit", "text": "语音 Test 🎵"}
+assert current() == "typeless-voice"
 assert rpc(commit, True) == "OK"
+assert current() == "keyboard-us", current()
+assert default_im() == "keyboard-de", default_im()
+call("/controller", "Controller1", "Activate")
+assert current() == "keyboard-de"
+switch("typeless-voice")
+assert rpc(commit) == "OK"
+assert current() == "keyboard-de", current()
+assert default_im() == "keyboard-de"
 flush()
 print("commits", len(commits))
-assert commits == [commit["text"]]
+assert commits == [commit["text"]] * 2
+switch("typeless-voice")
 ic("SetCapability", "(t)", (8,))
 assert rpc(commit) == "PASSWORD_FOCUSED"
 ic("SetCapability", "(t)", (1 << 36,))
 assert rpc(commit) == "PASSWORD_FOCUSED"
+assert current() == "typeless-voice"
 ic("SetCapability", "(t)", (0,))
 switch("keyboard-us")
 assert rpc(commit) == "NO_ENGINE"
+assert current() == "keyboard-us"
 ic("FocusOut")
 assert rpc(commit) == "NO_FOCUS"
+ic("FocusIn")
+switch("typeless-voice")
+with socket.socket(socket.AF_UNIX) as pending:
+    pending.settimeout(1)
+    pending.connect(sock)
+    pending.sendall(b'{"op":"commit",')
+    time.sleep(0.025)
+    ic("FocusOut")
+    pending.sendall(b'"text":"discard"}')
+    pending.shutdown(socket.SHUT_WR)
+    assert pending.recv(128) == b"NO_FOCUS"
 flush()
-assert len(commits) == 1
+assert len(commits) == 2
 print(
     "Passed focus, direct Unicode commit, fragmented messages, malformed inputs, password, sensitive field, inactive engine and no focus."
 )
